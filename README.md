@@ -25,6 +25,7 @@ Typically 2,000–3,000 requests per run (at most ~6,400). A client-side rate li
 ## Data and privacy
 
 - **Storage:** the SQLite database lives in a separate **private** repository. This public repo contains code only.
+- **Storage:** the private data repo holds one xz-packed copy of the database without its lookup indexes (`db_pack.py`), about 10x smaller than the raw file and well under GitHub's 100 MB limit.
 - **Retention:** ladder snapshots keep the last 10 runs (~5 days); Riot IDs not seen again within 30 days are deleted. No match data is stored beyond the per-window counts.
 - **Identity:** PUUID is the key. Riot IDs are only current display labels and are not kept as a history.
 - **Access:** invited viewers only. The app reads the stored snapshot and never calls the Riot API.

@@ -4,6 +4,8 @@ import tempfile
 from datetime import datetime, timedelta
 import pandas as pd
 import requests
+
+import db_pack
 import streamlit as st
 
 RIOT_DISCLAIMER = (
@@ -29,16 +31,26 @@ def _secret(name):
 
 @st.cache_data(ttl=3600, show_spinner="Loading the latest snapshot...")
 def download_db(repo: str, token: str) -> str:
-    """Downloads the database from the private data repo (GitHub contents API, raw)."""
-    url = f"https://api.github.com/repos/{repo}/contents/tft_analytics.db"
+    """Downloads the database from the private data repo (GitHub contents API, raw).
+    The repo holds an xz-packed copy without lookup indexes (db_pack.py); older snapshots hold the raw file."""
     headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github.raw+json"}
-    path = os.path.join(tempfile.gettempdir(), "tft_analytics.db")
-    with requests.get(url, headers=headers, timeout=120, stream=True) as resp:
-        resp.raise_for_status()
-        with open(path, "wb") as f:
-            for chunk in resp.iter_content(chunk_size=1 << 20):
-                f.write(chunk)
-    return path
+    tmp = tempfile.gettempdir()
+    path = os.path.join(tmp, "tft_analytics.db")
+    for name in ("tft_analytics.db.xz", "tft_analytics.db"):
+        url = f"https://api.github.com/repos/{repo}/contents/{name}"
+        with requests.get(url, headers=headers, timeout=120, stream=True) as resp:
+            if resp.status_code == 404 and name.endswith(".xz"):
+                continue
+            resp.raise_for_status()
+            target = os.path.join(tmp, name)
+            with open(target, "wb") as f:
+                for chunk in resp.iter_content(chunk_size=1 << 20):
+                    f.write(chunk)
+        if name.endswith(".xz"):
+            db_pack.unpack(target, path)
+        db_pack.ensure_indexes(path)
+        return path
+    raise RuntimeError("No database found in the data repo")
 
 
 def resolve_db_path() -> str:

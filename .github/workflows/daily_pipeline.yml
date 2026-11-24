@@ -38,6 +38,11 @@ jobs:
       - name: Install dependencies
         run: pip install requests python-dotenv
 
+      - name: Restore the database
+        run: |
+          # The data repo holds an xz-packed copy (see db_pack.py). Older snapshots hold the raw file.
+          if [ -f data/tft_analytics.db.xz ]; then python db_pack.py unpack data/tft_analytics.db.xz data/tft_analytics.db; fi
+
       - name: Execute pipeline
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
@@ -49,10 +54,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Keep a single commit holding only the latest database, so the data
-          # repo doesn't grow by ~60 MB on every run and keeps no old copies.
+          # Keep a single commit holding only the latest packed database, so the data
+          # repo keeps no old copies and the file stays under GitHub's 100 MB limit.
+          python ../db_pack.py pack tft_analytics.db tft_analytics.db.xz
           git checkout --orphan snapshot
           git rm -r --cached -q . || true
-          git add tft_analytics.db
+          git add tft_analytics.db.xz
           git commit -q -m "Snapshot $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
           git push --force origin snapshot:main
