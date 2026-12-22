@@ -9,6 +9,7 @@ A private tool that snapshots the official Teamfight Tactics Challenger, Grandma
 1. A scheduled GitHub Actions job (08:00 and 20:00 UTC) reads the apex ladders in NA, EUW, EUNE, KR, BR and JP.
 2. For each player it stores LP, games and top-4 counts, and computes the change since the previous snapshot: LP gained, top-4 rate and, for the ~200 biggest climbers, top-1 rate from their completed matches in that window.
 3. The dashboard ranks players by those changes so we can pick whose past games to study.
+4. After each run, `climbers_export.py` writes `climbers.json` to the private data repo: the top 25 players per region by LP gained over the last 3 days (Riot ID, LP gained, games played). It is computed from the stored snapshots only, with no extra API calls.
 
 It only mirrors Riot's official ladder. It does **not** create a rating, MMR or alternative ranking, and it gives **no** recommendations, live data, scouting or in-game information.
 
@@ -34,6 +35,12 @@ Typically 2,000–3,000 requests per run (at most ~6,400). A client-side rate li
 ## API key handling
 
 The Riot API key is stored as an encrypted GitHub Actions secret (`RIOT_API_KEY`) and read from the environment at runtime. It is never in source code or committed files. Locally it comes from a gitignored `.env`. All requests use HTTPS.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
 
 ## Running locally
 

@@ -49,6 +49,14 @@ jobs:
           DB_PATH: data/tft_analytics.db
         run: python tft_pipeline.py
 
+      - name: Export climbers list
+        # Reads the stored snapshots only (no Riot calls). Writes data/climbers.json, or removes
+        # it when the last 3 days hold fewer than 2 snapshots. A failure here never blocks the save.
+        continue-on-error: true
+        run: |
+          rm -f data/climbers.json
+          python climbers_export.py data/tft_analytics.db data/climbers.json
+
       - name: Save database to the private data repo
         working-directory: data
         run: |
@@ -59,6 +67,6 @@ jobs:
           python ../db_pack.py pack tft_analytics.db tft_analytics.db.xz
           git checkout --orphan snapshot
           git read-tree --empty   # start the commit from nothing (git rm --cached refused when the db had changed)
-          git add tft_analytics.db.xz
+          git add tft_analytics.db.xz $(ls climbers.json 2>/dev/null)
           git commit -q -m "Snapshot $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
           git push --force origin snapshot:main
